@@ -6,8 +6,11 @@ import { Input } from '@/components/ui/input';
 import { useGradientGenerator } from '@/hooks/useGradientGenerator';
 import { colorPresets } from '@/lib/constants';
 import { colorToParam } from '@/lib/utils';
-import { Download, RefreshCw, Plus, Trash2, Palette, Sparkles, Layers, Code, Zap } from 'lucide-react';
+import { Download, RefreshCw, Plus, Trash2, Palette, Sparkles, Layers, Code, Zap, Settings2, CheckSquare } from 'lucide-react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { ColorWheel, SelectionMode } from '@/components/ColorWheel';
+import { calculateHarmonyScore } from '@/lib/colorHarmony';
 
 export default function GradientGenerator() {
   const {
@@ -26,11 +29,24 @@ export default function GradientGenerator() {
   const [newColor, setNewColor] = useState('');
   const [apiLinkCopied, setApiLinkCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
+  
+  // 色轮相关状态
+  const [showColorWheel, setShowColorWheel] = useState(false);
+  const [activeColorIndex, setActiveColorIndex] = useState<number>(0);
+  const [harmonyScore, setHarmonyScore] = useState<number>(0);
 
   useEffect(() => {
     setMounted(true);
     generateGradient();
   }, [generateGradient]);
+  
+  // 当颜色变化时计算和谐度
+  useEffect(() => {
+    if (colors.length >= 2) {
+      const score = calculateHarmonyScore(colors[0], colors[1]);
+      setHarmonyScore(score);
+    }
+  }, [colors]);
 
   const handleColorChange = (index: number, color: string) => {
     const newColors = [...colors];
@@ -80,6 +96,37 @@ export default function GradientGenerator() {
       }
     }
   };
+  
+  // 打开色轮选择器
+  const openColorWheel = (index: number) => {
+    setActiveColorIndex(index);
+    setShowColorWheel(true);
+  };
+  
+  // 处理色轮颜色变化
+  const handleWheelPrimaryChange = (color: string) => {
+    handleColorChange(activeColorIndex, color);
+  };
+  
+  const handleWheelSecondaryChange = (color: string) => {
+    const nextIndex = (activeColorIndex + 1) % colors.length;
+    handleColorChange(nextIndex, color);
+  };
+  
+  const handleWheelBothChange = (newColors: [string, string]) => {
+    handleColorChange(activeColorIndex, newColors[0]);
+    const nextIndex = (activeColorIndex + 1) % colors.length;
+    if (nextIndex < colors.length) {
+      handleColorChange(nextIndex, newColors[1]);
+    }
+  };
+  
+  // 获取和谐度评分颜色
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return 'text-green-500';
+    if (score >= 60) return 'text-yellow-500';
+    return 'text-orange-500';
+  };
 
   return (
     <div className="min-h-screen bg-background py-8 sm:py-12 px-4 sm:px-6 lg:px-8 transition-colors duration-300">
@@ -97,6 +144,15 @@ export default function GradientGenerator() {
             Create stunning, randomized SVG gradients for your next project. 
             <span className="text-primary font-medium ml-1">Simple, fast, and open source.</span>
           </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link 
+              href="/todo"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/80 transition-colors"
+            >
+              <CheckSquare className="w-4 h-4" />
+              待办事项应用
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
@@ -216,67 +272,122 @@ export default function GradientGenerator() {
                   <Palette className="w-5 h-5 text-primary" />
                   <h2 className="font-display font-semibold text-lg">Colors</h2>
                 </div>
-                <span className="text-xs font-mono bg-muted px-2 py-1 rounded-md text-muted-foreground">
-                  {colors.length}/8
-                </span>
+                <div className="flex items-center gap-2">
+                  {colors.length >= 2 && (
+                    <span className={cn("text-xs font-medium", getScoreColor(harmonyScore))}>
+                      和谐度: {harmonyScore}%
+                    </span>
+                  )}
+                  <span className="text-xs font-mono bg-muted px-2 py-1 rounded-md text-muted-foreground">
+                    {colors.length}/8
+                  </span>
+                </div>
               </div>
               
-              <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-                {colors.map((color, index) => (
-                  <div key={index} className="flex items-center gap-3 group">
-                    <div className="relative flex-shrink-0">
-                       <Input
-                        type="color"
-                        value={color}
-                        onChange={(e) => handleColorChange(index, e.target.value)}
-                        className="w-12 h-12 p-1 rounded-xl cursor-pointer border-2 hover:border-primary transition-colors"
-                      />
-                    </div>
-                    <Input
-                      type="text"
-                      value={color.toUpperCase()}
-                      onChange={(e) => handleColorChange(index, e.target.value)}
-                      className="font-mono text-sm tracking-wider uppercase"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeColor(index)}
-                      disabled={colors.length <= 1}
-                      className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              {/* 色轮选择器 */}
+              {showColorWheel && colors.length >= 2 ? (
+                <div className="bg-muted/30 rounded-xl border border-border p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-medium text-sm">色轮选择</h3>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setShowColorWheel(false)}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      关闭
                     </Button>
                   </div>
-                ))}
-              </div>
-
-               {colors.length < 8 && (
-                <div className="flex items-center gap-3 pt-2">
-                   <div className="relative flex-shrink-0">
-                      <Input
-                        type="color"
-                        value={newColor || '#000000'}
-                        onChange={(e) => setNewColor(e.target.value)}
-                         className="w-12 h-12 p-1 rounded-xl cursor-pointer border-2 border-dashed border-muted-foreground/30 hover:border-primary transition-colors"
-                      />
-                   </div>
-                   <Input
-                      type="text"
-                      placeholder="#000000"
-                      value={newColor.toUpperCase()}
-                      onChange={(e) => setNewColor(e.target.value)}
-                      className="font-mono text-sm tracking-wider uppercase"
-                    />
-                   <Button 
-                    onClick={addColor}
-                    disabled={!newColor}
-                    className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
+                  <ColorWheel
+                    primaryColor={colors[activeColorIndex]}
+                    secondaryColor={colors[(activeColorIndex + 1) % colors.length]}
+                    onPrimaryChange={handleWheelPrimaryChange}
+                    onSecondaryChange={handleWheelSecondaryChange}
+                    onBothColorsChange={handleWheelBothChange}
+                  />
                 </div>
-               )}
+              ) : (
+                <>
+                  <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                    {colors.map((color, index) => (
+                      <div key={index} className="flex items-center gap-3 group">
+                        <div className="relative flex-shrink-0">
+                           <Input
+                            type="color"
+                            value={color}
+                            onChange={(e) => handleColorChange(index, e.target.value)}
+                            className="w-12 h-12 p-1 rounded-xl cursor-pointer border-2 hover:border-primary transition-colors"
+                          />
+                        </div>
+                        <Input
+                          type="text"
+                          value={color.toUpperCase()}
+                          onChange={(e) => handleColorChange(index, e.target.value)}
+                          className="font-mono text-sm tracking-wider uppercase"
+                        />
+                        {index < colors.length - 1 && colors.length >= 2 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openColorWheel(index)}
+                            className="text-muted-foreground hover:text-primary hover:bg-primary/10"
+                            title="使用色轮选择"
+                          >
+                            <Settings2 className="w-4 h-4" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeColor(index)}
+                          disabled={colors.length <= 1}
+                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {colors.length < 8 && (
+                    <div className="flex items-center gap-3 pt-2">
+                       <div className="relative flex-shrink-0">
+                          <Input
+                            type="color"
+                            value={newColor || '#000000'}
+                            onChange={(e) => setNewColor(e.target.value)}
+                             className="w-12 h-12 p-1 rounded-xl cursor-pointer border-2 border-dashed border-muted-foreground/30 hover:border-primary transition-colors"
+                          />
+                       </div>
+                       <Input
+                          type="text"
+                          placeholder="#000000"
+                          value={newColor.toUpperCase()}
+                          onChange={(e) => setNewColor(e.target.value)}
+                          className="font-mono text-sm tracking-wider uppercase"
+                        />
+                       <Button 
+                        onClick={addColor}
+                        disabled={!newColor}
+                        className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  )}
+                  
+                  {/* 快速色轮入口 */}
+                  {colors.length >= 2 && (
+                    <Button
+                      variant="outline"
+                      className="w-full mt-4"
+                      onClick={() => openColorWheel(0)}
+                    >
+                      <Settings2 className="w-4 h-4 mr-2" />
+                      使用色轮选择颜色
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
 
             {/* Presets */}
